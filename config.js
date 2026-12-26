@@ -1,11 +1,4 @@
-// =========================================================
-// RSCOE COLLEGE MARKETPLACE — SUPABASE DATABASE CONFIG
-// Paste your free Supabase Project URL and Anon Key below
-// (from Supabase Dashboard -> Project Settings -> API)
-// OR configure them live inside the Auth -> Database tab.
-// =========================================================
-
 export const SUPABASE_CONFIG = {
-  projectHost: '',
-  anonKey: '',
+  projectHost: 'https://qlrvnvpjzvtqhhzpnwqf.supabase.co',
+  anonKey: 'sb_publishable_7yeL9dsXlNffq6A7zDJJQg_P9SDFhEe',
 };
