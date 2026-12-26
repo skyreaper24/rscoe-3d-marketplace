@@ -3,7 +3,7 @@ export const MODALS_HTML = `
     <div class="ticket-modal">
       <div class="ticket-ribbon">
         <span>RSCOE CAMPUS EXCHANGE PASS</span>
-        <span>ES1311L • VERIFIED</span>
+        <span id="ticketStatusBadge" class="status-pill status-available">● AVAILABLE</span>
       </div>
       <button class="modal-close-btn" data-close-modal="detailModal" type="button" aria-label="Close">✕</button>
       <div class="ticket-upper">
@@ -43,6 +43,22 @@ export const MODALS_HTML = `
       </div>
 
       <div class="ticket-lower">
+        <div id="ticketDealBar" class="ticket-deal-bar">
+          <div id="ticketDealNote" class="ticket-deal-note">Instant campus order — recorded in real time.</div>
+          <div class="ticket-deal-actions">
+            <button id="ticketBuyBtn" class="tactile-btn tactile-primary" type="button"><span class="tactile-face">Buy Now →</span></button>
+            <button id="ticketExchangeBtn" class="tactile-btn tactile-glass" type="button"><span class="tactile-face">⇄ Claim Exchange</span></button>
+          </div>
+        </div>
+
+        <div id="sellerManageBar" class="seller-manage-bar hidden">
+          <span class="price-caption">SELLER CONTROLS (YOUR LISTING)</span>
+          <div class="ticket-deal-actions">
+            <button id="sellerToggleStatusBtn" class="tactile-btn tactile-glass" type="button"><span class="tactile-face">Mark as Sold</span></button>
+            <button id="sellerDeleteBtn" class="tactile-btn tactile-glass danger-btn" type="button"><span class="tactile-face">Delete Listing</span></button>
+          </div>
+        </div>
+
         <div class="ticket-contact-bar">
           <div>
             <span class="price-caption">DIRECT CAMPUS CONTACT</span>
@@ -191,11 +207,11 @@ export const MODALS_HTML = `
 
       <div id="authTabDatabase" class="auth-tab-pane hidden">
         <div class="db-help-box">
-          Connect your free <strong>Supabase</strong> PostgreSQL database for real multi-device student accounts, listings, bookmarks &amp; offers. Run <code>supabase_schema.sql</code> in Supabase SQL Editor, then paste your Project URL and Anon Key below (or save them in <code>config.js</code>).
+          Connect your free <strong>Supabase</strong> PostgreSQL database for real-time multi-device student registrations, sign-ins, listings, buy/sell orders &amp; live WebSocket sync. Run <code>supabase_schema.sql</code> in Supabase SQL Editor, then paste your Project URL and Anon Key below (or save them in <code>config.js</code>).
         </div>
         <form id="supabaseConfigForm" class="modal-form">
-          <label class="field"><span>Supabase Project URL *</span><input id="supaHostInput" name="projectHost" type="text" placeholder="Paste Project URL from Supabase API Settings" /></label>
-          <label class="field"><span>Supabase Anon Public Key *</span><input id="supaKeyInput" name="anonKey" type="text" placeholder="Paste Anon Public Key" /></label>
+          <label class="field"><span>Supabase Project URL *</span><input id="supaHostInput" name="projectHost" type="text" placeholder="https://your-project.supabase.co" /></label>
+          <label class="field"><span>Supabase Anon Public Key *</span><input id="supaKeyInput" name="anonKey" type="text" placeholder="eyJhbGciOi..." /></label>
           <div class="modal-footer-actions">
             <button id="clearSupaBtn" type="button" class="tactile-btn tactile-glass"><span class="tactile-face">Use Local Mode</span></button>
             <button type="submit" class="tactile-btn tactile-primary"><span class="tactile-face">Connect Supabase →</span></button>
@@ -209,19 +225,27 @@ export const MODALS_HTML = `
     <div class="glass-drawer">
       <div class="drawer-header">
         <div>
-          <span class="mono-tag accent-indigo">STUDENT ACTIVITY</span>
-          <h3>Saved &amp; Inquiries</h3>
+          <span class="mono-tag accent-indigo">REAL-TIME LEDGER</span>
+          <h3>Orders, Saved &amp; Activity</h3>
         </div>
         <button class="modal-close-btn" data-close-modal="savedDrawer" type="button" aria-label="Close">✕</button>
       </div>
       <div class="drawer-body">
         <div class="drawer-section">
+          <h4>Purchases &amp; Sales (<span id="drawerTxCount">0</span>)</h4>
+          <div id="drawerTxList" class="drawer-list"></div>
+        </div>
+        <div class="drawer-section">
           <h4>Bookmarked Items (<span id="drawerSavedCount">0</span>)</h4>
           <div id="drawerSavedList" class="drawer-list"></div>
         </div>
         <div class="drawer-section">
-          <h4>Sent Pickup Offers (<span id="drawerInquiryCount">0</span>)</h4>
+          <h4>Direct Pickup Offers (<span id="drawerInquiryCount">0</span>)</h4>
           <div id="drawerInquiryList" class="drawer-list"></div>
+        </div>
+        <div class="drawer-section">
+          <h4>Live Activity Log (<span id="drawerActivityCount">0</span>)</h4>
+          <div id="drawerActivityList" class="drawer-list"></div>
         </div>
       </div>
     </div>

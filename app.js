@@ -1,8 +1,9 @@
 // =========================================================
 // RSCOE COLLEGE MARKETPLACE 3D — APPLICATION CONTROLLER
-// Supabase PostgreSQL + Auth (with seamless local fallback),
-// 3D Orbital Product Stage, Hardware DetentKnob, Filters,
-// Perforated Ticket Modal, Post Item Modal, and Saved Drawer.
+// Real-Time Supabase PostgreSQL + Auth + Atomic Buy/Sell RPC
+// (with seamless multi-tab Local Mode fallback), 3D Orbital
+// Product Stage, Hardware DetentKnob, Filters, Ticket Modal,
+// Post Item Modal, and Live Orders & Activity Drawer.
 // =========================================================
 
 import { mountAppShell } from './template.js';
@@ -11,7 +12,7 @@ import { attachFluidImages } from './fluid-image.js';
 import { initScrollZoomReveal } from './scroll-reveal.js';
 import { WebGLLiquidGlassCursor } from './glass-cursor.js';
 
-const STORAGE_KEY = 'rscoe_marketplace_state_v1';
+const STORAGE_KEY = 'rscoe_marketplace_state_v2';
 const db = new MarketplaceDB();
 
 const CATEGORIES = [
@@ -36,6 +37,7 @@ const PRESET_PHOTOS = [
 const DEFAULT_LISTINGS = [
   {
     id: 'item-1',
+    userId: null,
     title: 'SE Computer Engineering Books + Handwritten Spiral Notes Bundle',
     category: 'Books & Notes',
     mode: 'both',
@@ -47,10 +49,13 @@ const DEFAULT_LISTINGS = [
     contact: 'rohan.k@jspmrscoe.edu.in • +91 98221 44102',
     description: 'Complete SE Computer bundle covering Data Structures, Discrete Math, and Computer Graphics with clean exam-focused spiral notes and highlighted PYQs.',
     image: 'assets/item_1.jpg',
+    status: 'available',
+    buyerName: '',
     createdAt: Date.now() - 1000 * 60 * 60 * 5,
   },
   {
     id: 'item-2',
+    userId: null,
     title: 'Scientific Calculator (Non-Programmable, Exam Approved)',
     category: 'Calculators',
     mode: 'sale',
@@ -62,10 +67,13 @@ const DEFAULT_LISTINGS = [
     contact: 'ananya.p@jspmrscoe.edu.in • +91 97650 88219',
     description: 'SPPU exam-approved scientific calculator with protective hard slide cover, crisp display, and fresh battery. Used gently for 2 semesters.',
     image: 'assets/item_2.jpg',
+    status: 'available',
+    buyerName: '',
     createdAt: Date.now() - 1000 * 60 * 60 * 12,
   },
   {
     id: 'item-3',
+    userId: null,
     title: 'Complete Engineering Graphics Mini Drafter & Compass Set',
     category: 'Stationery & Drawing',
     mode: 'exchange',
@@ -77,10 +85,13 @@ const DEFAULT_LISTINGS = [
     contact: 'pratik.j@jspmrscoe.edu.in • +91 99214 31095',
     description: 'Smooth-clamp Omega mini drafter with carry pouch, roller scale, French curves, and precision metal compass box. Ideal for FE Engineering Graphics.',
     image: 'assets/item_3.jpg',
+    status: 'available',
+    buyerName: '',
     createdAt: Date.now() - 1000 * 60 * 60 * 20,
   },
   {
     id: 'item-4',
+    userId: null,
     title: 'Arduino Uno R3 + Breadboard & Jumper Wires Starter Kit',
     category: 'Electronics',
     mode: 'both',
@@ -92,10 +103,13 @@ const DEFAULT_LISTINGS = [
     contact: 'tanvi.j@jspmrscoe.edu.in • +91 90112 77341',
     description: 'Tested Arduino Uno R3 board with USB cable, 830-point breadboard, ultrasonic sensor, LEDs, resistors, and 40+ jumper wires ready for mini-projects.',
     image: 'assets/item_4.jpg',
+    status: 'available',
+    buyerName: '',
     createdAt: Date.now() - 1000 * 60 * 60 * 28,
   },
   {
     id: 'item-5',
+    userId: null,
     title: 'White Cotton Chemistry Lab Apron (Size M/L) + Safety Goggles',
     category: 'Lab Gear',
     mode: 'sale',
@@ -107,10 +121,13 @@ const DEFAULT_LISTINGS = [
     contact: 'siddharth.m@jspmrscoe.edu.in • +91 95452 60918',
     description: 'Freshly laundered thick cotton lab coat (M/L fit) bundled with scratch-free clear safety goggles. Zero stains, mandatory for FE Chemistry & Workshop labs.',
     image: 'assets/item_5.jpg',
+    status: 'available',
+    buyerName: '',
     createdAt: Date.now() - 1000 * 60 * 60 * 40,
   },
   {
     id: 'item-6',
+    userId: null,
     title: 'Foldable Aluminum Laptop Stand & Matte Black LED Study Lamp',
     category: 'Hostel & Study',
     mode: 'both',
@@ -122,6 +139,8 @@ const DEFAULT_LISTINGS = [
     contact: 'meera.d@jspmrscoe.edu.in • +91 98817 20455',
     description: 'Ergonomic 6-angle aluminum laptop riser paired with a USB rechargeable 3-tone touch study lamp. Perfect for late-night hackathon & exam prep.',
     image: 'assets/item_6.jpg',
+    status: 'available',
+    buyerName: '',
     createdAt: Date.now() - 1000 * 60 * 60 * 52,
   },
 ];
@@ -131,13 +150,17 @@ const DEFAULT_LISTINGS = [
 // =========================================================
 function loadState() {
   try {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    const raw = localStorage.getItem(STORAGE_KEY) || localStorage.getItem('rscoe_marketplace_state_v1');
     if (raw) {
       const parsed = JSON.parse(raw);
       return {
-        listings: Array.isArray(parsed.listings) && parsed.listings.length ? parsed.listings : [...DEFAULT_LISTINGS],
+        listings: Array.isArray(parsed.listings) && parsed.listings.length
+          ? parsed.listings.map((l) => ({ status: 'available', buyerName: '', ...l }))
+          : [...DEFAULT_LISTINGS],
         savedIds: Array.isArray(parsed.savedIds) ? parsed.savedIds : [],
         inquiries: Array.isArray(parsed.inquiries) ? parsed.inquiries : [],
+        transactions: Array.isArray(parsed.transactions) ? parsed.transactions : [],
+        activityLog: Array.isArray(parsed.activityLog) ? parsed.activityLog : [],
         user: parsed.user || null,
       };
     }
@@ -146,6 +169,8 @@ function loadState() {
     listings: [...DEFAULT_LISTINGS],
     savedIds: [],
     inquiries: [],
+    transactions: [],
+    activityLog: [],
     user: null,
   };
 }
@@ -164,11 +189,24 @@ let activeTicketItemId = null;
 let selectedPresetPhoto = PRESET_PHOTOS[0].src;
 let uploadedPhotoDataUrl = null;
 let engine = null;
+let realtimeSyncTimer = null;
 
 function saveState() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
   } catch (_) {}
+}
+
+function pushLocalActivity(eventType, actorName, summary, listingId = '') {
+  state.activityLog.unshift({
+    id: `act-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+    eventType,
+    actorName,
+    summary,
+    listingId,
+    createdAt: Date.now(),
+  });
+  if (state.activityLog.length > 30) state.activityLog.length = 30;
 }
 
 function formatPrice(item) {
@@ -180,6 +218,21 @@ function modeLabel(mode) {
   if (mode === 'sale') return 'For Sale';
   if (mode === 'exchange') return 'Exchange Only';
   return 'Buy or Swap';
+}
+
+function statusLabel(status) {
+  if (status === 'sold') return 'SOLD';
+  if (status === 'exchanged') return 'EXCHANGED';
+  if (status === 'reserved') return 'RESERVED';
+  return 'AVAILABLE';
+}
+
+function timeAgo(ts) {
+  const diff = Math.max(0, Math.floor((Date.now() - Number(ts || Date.now())) / 1000));
+  if (diff < 60) return 'just now';
+  if (diff < 3600) return `${Math.floor(diff / 60)}m ago`;
+  if (diff < 86400) return `${Math.floor(diff / 3600)}h ago`;
+  return `${Math.floor(diff / 86400)}d ago`;
 }
 
 function showToast(msg) {
@@ -194,7 +247,7 @@ function showToast(msg) {
     el.style.transform = 'translateY(8px)';
     el.style.transition = 'all 0.25s ease';
     setTimeout(() => el.remove(), 260);
-  }, 3000);
+  }, 3200);
 }
 
 function showAuthError(msg) {
@@ -215,7 +268,7 @@ function updateDbStatusUI() {
   const keyInput = document.getElementById('supaKeyInput');
   if (pill) {
     if (db.isLive()) {
-      pill.textContent = 'DB: SUPABASE LIVE';
+      pill.textContent = 'DB: SUPABASE LIVE ●';
       pill.classList.add('live');
     } else {
       pill.textContent = 'DB: LOCAL MODE';
@@ -228,23 +281,45 @@ function updateDbStatusUI() {
 
 async function syncFromSupabase() {
   if (!db.isLive()) return;
-  const remoteListings = await db.fetchListings();
-  if (Array.isArray(remoteListings) && remoteListings.length > 0) {
+
+  const [remoteListings, remoteSaved, remoteTxs, remoteInquiries, remoteActivity] = await Promise.all([
+    db.fetchListings(),
+    db.fetchSavedIds(),
+    db.fetchTransactions(),
+    db.fetchInquiries(),
+    db.fetchActivityLog(),
+  ]);
+
+  if (Array.isArray(remoteListings)) {
     const remoteIds = new Set(remoteListings.map((r) => r.id));
-    const merged = [...remoteListings, ...DEFAULT_LISTINGS.filter((d) => !remoteIds.has(d.id))];
-    state.listings = merged;
-    saveState();
-    renderOrbitalStage();
-    renderListingsGrid();
+    state.listings = [...remoteListings, ...DEFAULT_LISTINGS.filter((d) => !remoteIds.has(d.id))];
   }
-  const remoteSaved = await db.fetchSavedIds();
-  if (Array.isArray(remoteSaved)) {
-    state.savedIds = remoteSaved;
-    saveState();
-    updateBadges();
-    renderListingsGrid();
-    renderSavedDrawer();
+  if (Array.isArray(remoteSaved)) state.savedIds = remoteSaved;
+  if (Array.isArray(remoteTxs)) state.transactions = remoteTxs;
+  if (Array.isArray(remoteInquiries)) state.inquiries = remoteInquiries;
+  if (Array.isArray(remoteActivity)) state.activityLog = remoteActivity;
+
+  saveState();
+  updateBadges();
+  renderOrbitalStage();
+  renderListingsGrid();
+  renderSavedDrawer();
+  if (activeTicketItemId) {
+    const modal = document.getElementById('detailModal');
+    if (modal?.classList.contains('open')) openTicketModal(activeTicketItemId, true);
   }
+}
+
+async function startRealtimeSync() {
+  if (!db.isLive()) return;
+  await db.subscribeRealtime((table) => {
+    clearTimeout(realtimeSyncTimer);
+    realtimeSyncTimer = setTimeout(() => {
+      syncFromSupabase();
+      if (table === 'listings') showToast('Live update: Campus listings synced');
+      if (table === 'transactions') showToast('Live update: Order recorded in real time');
+    }, 180);
+  });
 }
 
 // =========================================================
@@ -296,8 +371,9 @@ function renderOrbitalStage() {
   track.innerHTML = '';
 
   items.forEach((item, idx) => {
+    const isClosed = item.status && item.status !== 'available';
     const card = document.createElement('article');
-    card.className = 'orbital-card' + (idx === activeStageIndex ? ' is-active' : '');
+    card.className = 'orbital-card' + (idx === activeStageIndex ? ' is-active' : '') + (isClosed ? ' is-closed' : '');
     card.dataset.index = String(idx);
 
     let offset = idx - activeStageIndex;
@@ -321,7 +397,7 @@ function renderOrbitalStage() {
       <div class="orbital-card-media">
         <img src="${item.image}" alt="${item.title}" loading="lazy" />
         <span class="orbital-card-idx">${String(idx + 1).padStart(2, '0')}</span>
-        <span class="orbital-card-price">${formatPrice(item)}</span>
+        <span class="orbital-card-price">${isClosed ? statusLabel(item.status) : formatPrice(item)}</span>
       </div>
       <div class="orbital-card-body">
         <span class="orbital-card-cat">${item.category}</span>
@@ -358,11 +434,12 @@ function updateStageInspector(item) {
   const knobCap = document.querySelector('#detentKnob .knob-cap');
   const knob = document.getElementById('detentKnob');
 
+  const isClosed = item.status && item.status !== 'available';
   if (bgWord) bgWord.textContent = item.category.toUpperCase();
   if (catBadge) catBadge.textContent = item.category;
   if (modeBadge) {
-    modeBadge.textContent = modeLabel(item.mode);
-    modeBadge.className = `mode-badge mode-${item.mode}`;
+    modeBadge.textContent = isClosed ? statusLabel(item.status) : modeLabel(item.mode);
+    modeBadge.className = isClosed ? `mode-badge status-${item.status}` : `mode-badge mode-${item.mode}`;
   }
   if (condBadge) condBadge.textContent = item.condition;
   if (titleEl) titleEl.textContent = item.title;
@@ -517,8 +594,9 @@ function renderListingsGrid() {
   if (!grid) return;
 
   const filtered = getFilteredListings();
-  if (countEl) countEl.textContent = `Showing ${filtered.length} of ${state.listings.length} listings`;
-  if (heroCountEl) heroCountEl.textContent = String(state.listings.length);
+  const activeCount = state.listings.filter((i) => !i.status || i.status === 'available').length;
+  if (countEl) countEl.textContent = `Showing ${filtered.length} of ${state.listings.length} listings (${activeCount} available)`;
+  if (heroCountEl) heroCountEl.textContent = String(activeCount);
 
   if (!filtered.length) {
     grid.innerHTML = `<div class="glass-card" style="grid-column:1/-1;text-align:center;"><h3>No matching campus items found</h3><p style="color:var(--text-dark-muted);">Try clearing a filter or post what you're looking to swap.</p></div>`;
@@ -528,14 +606,17 @@ function renderListingsGrid() {
   grid.innerHTML = '';
   filtered.forEach((item) => {
     const isSaved = state.savedIds.includes(item.id);
+    const isClosed = item.status && item.status !== 'available';
     const card = document.createElement('article');
-    card.className = 'market-card';
+    card.className = 'market-card' + (isClosed ? ' is-closed' : '');
     card.innerHTML = `
       <div class="card-glare"></div>
       <div class="card-media">
         <img src="${item.image}" alt="${item.title}" loading="lazy" />
         <div class="card-top-overlay">
-          <span class="mode-badge mode-${item.mode}">${modeLabel(item.mode)}</span>
+          <span class="mode-badge ${isClosed ? `status-${item.status}` : `mode-${item.mode}`}">
+            ${isClosed ? statusLabel(item.status) : modeLabel(item.mode)}
+          </span>
           <button class="save-heart-btn ${isSaved ? 'saved' : ''}" data-save-id="${item.id}" type="button" title="Save item">
             ${isSaved ? '♥' : '♡'}
           </button>
@@ -555,7 +636,7 @@ function renderListingsGrid() {
             <span class="card-seller">${item.seller}</span>
           </div>
           <button class="tactile-btn tactile-glass" data-inspect-id="${item.id}" type="button">
-            <span class="tactile-face">Inspect Pass →</span>
+            <span class="tactile-face">${isClosed ? 'View Deal →' : 'Buy / Inspect →'}</span>
           </button>
         </div>
       </div>
@@ -587,14 +668,14 @@ function renderListingsGrid() {
 }
 
 // =========================================================
-// SAVED, TICKET MODAL, POST ITEM, SUPABASE AUTH
+// SAVED, TICKET MODAL, REAL-TIME BUY/SELL, POST ITEM, AUTH
 // =========================================================
 function toggleSaveItem(id) {
   const idx = state.savedIds.indexOf(id);
   const willSave = idx < 0;
   if (willSave) {
     state.savedIds.push(id);
-    showToast('Bookmarked to Saved & Activity');
+    showToast('Bookmarked to Orders & Activity');
   } else {
     state.savedIds.splice(idx, 1);
     showToast('Removed from Saved items');
@@ -612,7 +693,7 @@ function toggleSaveItem(id) {
 
 function updateBadges() {
   const badge = document.getElementById('savedCountBadge');
-  if (badge) badge.textContent = String(state.savedIds.length);
+  if (badge) badge.textContent = String(state.savedIds.length + state.transactions.length);
 
   const authBtn = document.getElementById('openAuthBtn');
   const authLabel = document.getElementById('authBtnLabel');
@@ -652,15 +733,25 @@ function switchAuthTab(tabName) {
   document.getElementById('authTabDatabase')?.classList.toggle('hidden', tabName !== 'database');
 }
 
-function openTicketModal(id) {
+function openTicketModal(id, silentRefresh = false) {
   const item = state.listings.find((x) => x.id === id);
   if (!item) return;
   activeTicketItemId = id;
+
+  const status = item.status || 'available';
+  const isClosed = status !== 'available';
+  const isOwner = Boolean(state.user && item.userId && state.user.id === item.userId);
 
   document.getElementById('ticketImg').src = item.image;
   const modeTag = document.getElementById('ticketModeTag');
   modeTag.textContent = modeLabel(item.mode);
   modeTag.className = `mode-badge mode-${item.mode}`;
+
+  const statusBadge = document.getElementById('ticketStatusBadge');
+  if (statusBadge) {
+    statusBadge.textContent = `● ${statusLabel(status)}`;
+    statusBadge.className = `status-pill status-${status}`;
+  }
 
   document.getElementById('ticketCategory').textContent = item.category;
   document.getElementById('ticketSerial').textContent = `RSCOE-ES1311L-${String(state.listings.indexOf(item) + 1).padStart(3, '0')}`;
@@ -681,21 +772,181 @@ function openTicketModal(id) {
   document.getElementById('ticketSeller').textContent = item.seller;
   document.getElementById('ticketContact').textContent = item.contact;
 
+  // Real-time Buy / Exchange controls
+  const dealBar = document.getElementById('ticketDealBar');
+  const dealNote = document.getElementById('ticketDealNote');
+  const buyBtn = document.getElementById('ticketBuyBtn');
+  const exchBtn = document.getElementById('ticketExchangeBtn');
+  const sellerBar = document.getElementById('sellerManageBar');
+  const toggleBtnFace = document.querySelector('#sellerToggleStatusBtn .tactile-face');
+
+  if (sellerBar) {
+    sellerBar.classList.toggle('hidden', !isOwner);
+    if (toggleBtnFace) {
+      toggleBtnFace.textContent = isClosed ? 'Re-list as Available' : 'Mark as Sold';
+    }
+  }
+
+  if (dealBar) {
+    dealBar.classList.toggle('hidden', isOwner);
+    if (isClosed) {
+      if (dealNote) {
+        dealNote.textContent = item.buyerName
+          ? `${statusLabel(status)} to ${item.buyerName}`
+          : `This listing is marked ${statusLabel(status)}.`;
+      }
+      buyBtn?.classList.add('hidden');
+      exchBtn?.classList.add('hidden');
+    } else {
+      if (dealNote) {
+        dealNote.textContent = db.isLive()
+          ? 'Live Supabase PostgreSQL order — synced in real time.'
+          : 'Instant campus order — recorded in local ledger.';
+      }
+      const canBuy = item.mode === 'sale' || item.mode === 'both';
+      const canExchange = item.mode === 'exchange' || item.mode === 'both';
+      buyBtn?.classList.toggle('hidden', !canBuy);
+      exchBtn?.classList.toggle('hidden', !canExchange);
+      const buyFace = buyBtn?.querySelector('.tactile-face');
+      if (buyFace) buyFace.textContent = `Buy Now (${formatPrice(item)}) →`;
+    }
+  }
+
   const saveBtnFace = document.querySelector('#ticketSaveBtn .tactile-face');
   if (saveBtnFace) saveBtnFace.textContent = state.savedIds.includes(id) ? '♥ Saved' : 'Save Item';
 
-  openModal('detailModal');
+  if (!silentRefresh) openModal('detailModal');
+}
+
+async function handleBuyOrExchange(dealType) {
+  if (!activeTicketItemId) return;
+  const item = state.listings.find((x) => x.id === activeTicketItemId);
+  if (!item || (item.status && item.status !== 'available')) {
+    showToast('This item is no longer available.');
+    return;
+  }
+
+  if (!state.user) {
+    closeModal('detailModal');
+    updateDbStatusUI();
+    switchAuthTab('login');
+    openModal('authModal');
+    showToast('Sign in or register first to complete a campus deal.');
+    return;
+  }
+
+  let swapOffer = '';
+  if (dealType === 'exchange') {
+    const promptVal = window.prompt(
+      `What item are you offering to exchange for "${item.title}"?`,
+      item.swapFor || 'SE/TE Textbooks or Lab Gear'
+    );
+    if (promptVal === null) return;
+    swapOffer = promptVal.trim() || 'Campus Swap Offer';
+  }
+
+  const buyerLabel = `${state.user.name} (${state.user.year} ${state.user.branch})`;
+  const txId = `tx-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+  const newStatus = dealType === 'exchange' ? 'exchanged' : 'sold';
+  const amount = dealType === 'exchange' ? 0 : Number(item.price || 0);
+
+  try {
+    const res = await db.buyOrExchangeListing({
+      txId,
+      listingId: item.id,
+      dealType,
+      swapOffer,
+      buyerName: buyerLabel,
+      buyerEmail: state.user.email || '',
+    });
+
+    item.status = newStatus;
+    item.buyerId = state.user.id || null;
+    item.buyerName = buyerLabel;
+    item.soldAt = Date.now();
+
+    const tx = {
+      id: txId,
+      listingId: item.id,
+      listingTitle: item.title,
+      dealType,
+      amount,
+      swapOffer,
+      buyerId: state.user.id || null,
+      buyerName: buyerLabel,
+      buyerEmail: state.user.email || '',
+      sellerId: item.userId || null,
+      sellerName: item.seller,
+      pickupSpot: item.pickup,
+      status: 'confirmed',
+      createdAt: Date.now(),
+    };
+    state.transactions.unshift(tx);
+    pushLocalActivity(
+      dealType === 'exchange' ? 'exchange_item' : 'buy_item',
+      buyerLabel,
+      dealType === 'exchange'
+        ? `${buyerLabel} exchanged for "${item.title}"`
+        : `${buyerLabel} bought "${item.title}" for ₹${amount}`,
+      item.id
+    );
+    saveState();
+
+    updateBadges();
+    renderOrbitalStage();
+    renderListingsGrid();
+    renderSavedDrawer();
+    openTicketModal(item.id, true);
+
+    showToast(
+      res.synced
+        ? `Order #${txId.slice(-5).toUpperCase()} recorded live in Supabase!`
+        : `Order #${txId.slice(-5).toUpperCase()} recorded! Meet at ${item.pickup}.`
+    );
+  } catch (err) {
+    showToast(err.message || 'Could not complete transaction.');
+  }
 }
 
 function renderSavedDrawer() {
+  const txList = document.getElementById('drawerTxList');
+  const txCount = document.getElementById('drawerTxCount');
   const savedList = document.getElementById('drawerSavedList');
   const inqList = document.getElementById('drawerInquiryList');
+  const actList = document.getElementById('drawerActivityList');
   const savedCount = document.getElementById('drawerSavedCount');
   const inqCount = document.getElementById('drawerInquiryCount');
+  const actCount = document.getElementById('drawerActivityCount');
 
   const savedItems = state.listings.filter((i) => state.savedIds.includes(i.id));
+  if (txCount) txCount.textContent = String(state.transactions.length);
   if (savedCount) savedCount.textContent = String(savedItems.length);
   if (inqCount) inqCount.textContent = String(state.inquiries.length);
+  if (actCount) actCount.textContent = String(state.activityLog.length);
+
+  if (txList) {
+    if (!state.transactions.length) {
+      txList.innerHTML = `<div class="empty-hint">No purchases or exchanges yet. Click Buy Now or Claim Exchange on any listing.</div>`;
+    } else {
+      txList.innerHTML = '';
+      state.transactions.forEach((tx) => {
+        const row = document.createElement('div');
+        row.className = 'drawer-item';
+        const tag = tx.dealType === 'exchange' ? 'EXCHANGE' : `BOUGHT ₹${Number(tx.amount).toLocaleString('en-IN')}`;
+        row.innerHTML = `
+          <div class="drawer-item-info">
+            <div class="drawer-tx-top">
+              <span class="drawer-tx-badge">${tag}</span>
+              <small>${timeAgo(tx.createdAt)}</small>
+            </div>
+            <strong>${tx.listingTitle}</strong>
+            <small>Buyer: ${tx.buyerName} • Seller: ${tx.sellerName} • Pickup: ${tx.pickupSpot}</small>
+          </div>
+        `;
+        txList.appendChild(row);
+      });
+    }
+  }
 
   if (savedList) {
     if (!savedItems.length) {
@@ -709,7 +960,7 @@ function renderSavedDrawer() {
           <img src="${item.image}" alt="" />
           <div class="drawer-item-info">
             <strong>${item.title}</strong>
-            <small>${formatPrice(item)} • ${item.pickup}</small>
+            <small>${formatPrice(item)} • ${statusLabel(item.status || 'available')} • ${item.pickup}</small>
           </div>
         `;
         row.addEventListener('click', () => {
@@ -726,16 +977,35 @@ function renderSavedDrawer() {
       inqList.innerHTML = `<div class="empty-hint">No pickup offers sent yet. Open any item pass to message the seller directly.</div>`;
     } else {
       inqList.innerHTML = '';
-      state.inquiries.slice().reverse().forEach((inq) => {
+      state.inquiries.forEach((inq) => {
         const row = document.createElement('div');
         row.className = 'drawer-item';
         row.innerHTML = `
           <div class="drawer-item-info">
             <strong>${inq.itemTitle}</strong>
-            <small>"${inq.message}" • ${inq.sender}</small>
+            <small>"${inq.message}" • ${inq.sender} • ${timeAgo(inq.createdAt)}</small>
           </div>
         `;
         inqList.appendChild(row);
+      });
+    }
+  }
+
+  if (actList) {
+    if (!state.activityLog.length) {
+      actList.innerHTML = `<div class="empty-hint">Sign-ins, registrations, listings, and deals appear here in real time.</div>`;
+    } else {
+      actList.innerHTML = '';
+      state.activityLog.slice(0, 15).forEach((ev) => {
+        const row = document.createElement('div');
+        row.className = 'drawer-item activity-row';
+        row.innerHTML = `
+          <div class="drawer-item-info">
+            <strong>${ev.summary}</strong>
+            <small>${ev.eventType.replace('_', ' ').toUpperCase()} • ${timeAgo(ev.createdAt)}</small>
+          </div>
+        `;
+        actList.appendChild(row);
       });
     }
   }
@@ -819,7 +1089,16 @@ function bindUI() {
   });
 
   ['openPostBtn', 'heroPostBtn', 'footerPostBtn'].forEach((id) => {
-    document.getElementById(id)?.addEventListener('click', () => openModal('postModal'));
+    document.getElementById(id)?.addEventListener('click', () => {
+      if (db.isLive() && !state.user) {
+        updateDbStatusUI();
+        switchAuthTab('login');
+        openModal('authModal');
+        showToast('Sign in to publish a live listing to Supabase.');
+        return;
+      }
+      openModal('postModal');
+    });
   });
   document.getElementById('openAuthBtn')?.addEventListener('click', () => {
     updateDbStatusUI();
@@ -830,15 +1109,61 @@ function bindUI() {
     openModal('savedDrawer');
   });
 
+  document.getElementById('ticketBuyBtn')?.addEventListener('click', () => handleBuyOrExchange('buy'));
+  document.getElementById('ticketExchangeBtn')?.addEventListener('click', () => handleBuyOrExchange('exchange'));
+
+  document.getElementById('sellerToggleStatusBtn')?.addEventListener('click', async () => {
+    if (!activeTicketItemId) return;
+    const item = state.listings.find((x) => x.id === activeTicketItemId);
+    if (!item) return;
+    const nextStatus = item.status && item.status !== 'available' ? 'available' : 'sold';
+    const actor = state.user ? `${state.user.name} (${state.user.year} ${state.user.branch})` : item.seller;
+    item.status = nextStatus;
+    if (nextStatus === 'available') item.buyerName = '';
+    pushLocalActivity(
+      nextStatus === 'available' ? 'relist_item' : 'mark_sold',
+      actor,
+      nextStatus === 'available'
+        ? `${actor} re-listed "${item.title}" as available`
+        : `${actor} marked "${item.title}" as sold`,
+      item.id
+    );
+    saveState();
+    await db.updateListingStatus(item.id, nextStatus, actor, item.title);
+    renderOrbitalStage();
+    renderListingsGrid();
+    renderSavedDrawer();
+    openTicketModal(item.id, true);
+    showToast(nextStatus === 'available' ? 'Listing re-opened as Available' : 'Listing marked as Sold');
+  });
+
+  document.getElementById('sellerDeleteBtn')?.addEventListener('click', async () => {
+    if (!activeTicketItemId) return;
+    const item = state.listings.find((x) => x.id === activeTicketItemId);
+    if (!item) return;
+    if (!window.confirm(`Delete "${item.title}" from RSCOE Marketplace?`)) return;
+    state.listings = state.listings.filter((x) => x.id !== item.id);
+    saveState();
+    await db.deleteListing(item.id);
+    closeModal('detailModal');
+    renderOrbitalStage();
+    renderListingsGrid();
+    renderSavedDrawer();
+    showToast('Listing deleted');
+  });
+
   const doDemoLogin = () => {
     state.user = {
+      id: 'demo-shaurya',
       name: 'Shaurya Kumar',
       branch: 'Computer',
       year: 'SE',
       email: 'shaurya.k@jspmrscoe.edu.in',
     };
+    pushLocalActivity('sign_in', 'Shaurya Kumar (SE Computer)', 'Shaurya Kumar signed in (Demo Student)');
     saveState();
     updateBadges();
+    renderSavedDrawer();
     closeModal('authModal');
     showToast('Signed in as Shaurya Kumar (SE Computer)');
   };
@@ -865,12 +1190,17 @@ function bindUI() {
         password: String(fd.get('password')),
       });
       state.user = res.user;
+      pushLocalActivity('sign_in', `${res.user.name} (${res.user.year} ${res.user.branch})`, `${res.user.name} signed in`);
       saveState();
       updateBadges();
+      renderSavedDrawer();
       closeModal('authModal');
       e.target.reset();
       showToast(`Signed in via ${res.mode === 'supabase' ? 'Supabase' : 'Local DB'} as ${res.user.name}`);
-      if (res.mode === 'supabase') syncFromSupabase();
+      if (res.mode === 'supabase') {
+        await syncFromSupabase();
+        await startRealtimeSync();
+      }
     } catch (err) {
       showAuthError(err.message || 'Sign in failed.');
     }
@@ -890,14 +1220,20 @@ function bindUI() {
         password: String(fd.get('password')),
       });
       state.user = res.user;
+      pushLocalActivity('register', `${res.user.name} (${res.user.year} ${res.user.branch})`, `${res.user.name} registered a student account`);
       saveState();
       updateBadges();
+      renderSavedDrawer();
       closeModal('authModal');
       e.target.reset();
       if (res.needsEmailConfirm) {
         showToast('Account created! Check your email to confirm, then sign in.');
       } else {
         showToast(`Account registered (${res.mode === 'supabase' ? 'Supabase' : 'Local DB'})!`);
+        if (res.mode === 'supabase') {
+          await syncFromSupabase();
+          await startRealtimeSync();
+        }
       }
     } catch (err) {
       showAuthError(err.message || 'Registration failed.');
@@ -918,7 +1254,8 @@ function bindUI() {
     db.saveCreds(host, key);
     updateDbStatusUI();
     await syncFromSupabase();
-    showToast('Connected to Supabase PostgreSQL! You can now register & sign in live.');
+    await startRealtimeSync();
+    showToast('Connected to Supabase Realtime PostgreSQL! Register or sign in live.');
     switchAuthTab('register');
   });
 
@@ -960,20 +1297,23 @@ function bindUI() {
     const msg = input.value.trim();
     if (!msg || !activeTicketItemId) return;
     const item = state.listings.find((x) => x.id === activeTicketItemId);
+    const senderLabel = state.user ? `${state.user.name} (${state.user.year} ${state.user.branch})` : 'RSCOE Guest Student';
     const inq = {
       id: `inq-${Date.now()}`,
       itemId: activeTicketItemId,
       itemTitle: item ? item.title : 'Campus Item',
+      sellerId: item?.userId || null,
       message: msg,
-      sender: state.user ? `${state.user.name} (${state.user.year} ${state.user.branch})` : 'RSCOE Guest Student',
+      sender: senderLabel,
       createdAt: Date.now(),
     };
-    state.inquiries.push(inq);
+    state.inquiries.unshift(inq);
+    pushLocalActivity('offer_sent', senderLabel, `${senderLabel} sent an offer on "${inq.itemTitle}"`, inq.itemId);
     saveState();
-    await db.createInquiry(inq);
+    const synced = await db.createInquiry(inq);
     input.value = '';
     renderSavedDrawer();
-    showToast('Direct pickup offer sent & saved!');
+    showToast(synced ? 'Direct pickup offer synced live to Supabase!' : 'Direct pickup offer saved!');
   });
 
   document.getElementById('postPhotoFile')?.addEventListener('change', (e) => {
@@ -990,8 +1330,10 @@ function bindUI() {
     e.preventDefault();
     const fd = new FormData(e.target);
     const mode = String(fd.get('mode'));
+    const sellerLabel = state.user ? `${state.user.name} (${state.user.year} ${state.user.branch})` : 'RSCOE Student Seller';
     const newItem = {
       id: `item-${Date.now()}`,
+      userId: state.user?.id || null,
       title: String(fd.get('title')).trim(),
       category: String(fd.get('category')),
       mode,
@@ -999,23 +1341,52 @@ function bindUI() {
       swapFor: String(fd.get('swapFor') || '').trim(),
       condition: String(fd.get('condition')),
       pickup: String(fd.get('pickup')).trim(),
-      seller: state.user ? `${state.user.name} (${state.user.year} ${state.user.branch})` : 'RSCOE Student Seller',
+      seller: sellerLabel,
       contact: String(fd.get('contact')).trim(),
       description: String(fd.get('description')).trim(),
       image: uploadedPhotoDataUrl || selectedPresetPhoto,
+      status: 'available',
+      buyerName: '',
       createdAt: Date.now(),
     };
+
+    const res = await db.createListing(newItem);
+    if (res.reason === 'auth_required') {
+      closeModal('postModal');
+      openModal('authModal');
+      showToast('Sign in to publish live listings to Supabase.');
+      return;
+    }
+
     state.listings.unshift(newItem);
+    pushLocalActivity('list_item', sellerLabel, `${sellerLabel} listed "${newItem.title}"`, newItem.id);
     saveState();
-    const synced = await db.createListing(newItem);
     activeStageIndex = 0;
     renderOrbitalStage();
     renderListingsGrid();
+    renderSavedDrawer();
     e.target.reset();
     uploadedPhotoDataUrl = null;
     closeModal('postModal');
-    showToast(synced ? 'Published live to Supabase PostgreSQL & 3D Stage!' : 'Published to 3D Stage & Campus Directory!');
+    showToast(res.synced ? 'Published live to Supabase PostgreSQL & 3D Stage!' : 'Published to 3D Stage & Local Ledger!');
     document.getElementById('stage')?.scrollIntoView({ behavior: 'smooth' });
+  });
+
+  // Multi-tab real-time sync even in Local Mode
+  window.addEventListener('storage', (e) => {
+    if (e.key === STORAGE_KEY && e.newValue) {
+      try {
+        const next = JSON.parse(e.newValue);
+        if (Array.isArray(next.listings)) state.listings = next.listings;
+        if (Array.isArray(next.transactions)) state.transactions = next.transactions;
+        if (Array.isArray(next.inquiries)) state.inquiries = next.inquiries;
+        if (Array.isArray(next.activityLog)) state.activityLog = next.activityLog;
+        updateBadges();
+        renderOrbitalStage();
+        renderListingsGrid();
+        renderSavedDrawer();
+      } catch (_) {}
+    }
   });
 }
 
@@ -1037,7 +1408,17 @@ async function boot() {
   bindUI();
   initScrollSpy();
   initScrollZoomReveal();
-  syncFromSupabase();
+
+  if (db.isLive()) {
+    const restoredUser = await db.restoreSession();
+    if (restoredUser) {
+      state.user = restoredUser;
+      saveState();
+      updateBadges();
+    }
+    await syncFromSupabase();
+    await startRealtimeSync();
+  }
 
   try {
     const { Rscoe3DEngine } = await import('./scene3d.js');
